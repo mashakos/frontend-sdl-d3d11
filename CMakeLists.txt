@@ -15,7 +15,6 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
 option(ENABLE_FLAT_PACKAGE "Creates a \"flat\" install layout with the executable, configuration file(s) and preset/texture dirs directly in the install prefix." OFF)
 option(ENABLE_INSTALL_BDEPS "Installs all shared libraries projectMSDL requires to run. On some platforms, CMake 3.31 or higher is required for this to work!" OFF)
-option(ENABLE_GLES "Build the application to use OpenGL ES instead of Core GL. May not work on all platforms and requires CMake 3.27 or higher." OFF)
 
 set(PROJECTMSDL_PROPERTIES_FILENAME "projectMSDL.properties")
 
@@ -96,16 +95,36 @@ if(NOT SDL2_LINKAGE STREQUAL "shared" AND NOT SDL2_LINKAGE STREQUAL "static")
             )
 endif()
 
-find_package(projectM4 REQUIRED COMPONENTS Playlist)
-find_package(SDL2 REQUIRED)
-if (NOT ENABLE_GLES)
-    find_package(OpenGL REQUIRED)
-else ()
-    if (CMAKE_VERSION VERSION_LESS 3.27)
-        message(FATAL_ERROR "CMake 3.27 or higher is required to build with OpenGL ES 3!")
+find_package(projectM4 4.1 REQUIRED COMPONENTS Playlist)
+
+# This frontend needs the Direct3D 11 build of libprojectM 4.1.0 (projectm_d3d11_create / projectm_d3d11_render_frame).
+# A stock or OpenGL build that happens to be found first would otherwise fail later with C3861 errors.
+set(_projectm_include_dirs "")
+foreach (_projectm_target libprojectM::API libprojectM::projectM)
+    if (TARGET ${_projectm_target})
+        get_target_property(_dirs ${_projectm_target} INTERFACE_INCLUDE_DIRECTORIES)
+        if (_dirs)
+            list(APPEND _projectm_include_dirs ${_dirs})
+        endif ()
     endif ()
-    find_package(OpenGL REQUIRED COMPONENTS GLES3)
-endif()
+endforeach ()
+find_path(PROJECTM_D3D11_API_DIR projectM-4/render_d3d11.h HINTS ${_projectm_include_dirs} NO_DEFAULT_PATH)
+if (NOT PROJECTM_D3D11_API_DIR)
+    message(FATAL_ERROR
+            "The projectM4 package found in \"${projectM4_DIR}\" is not the Direct3D 11 build of libprojectM "
+            "(projectM-4/render_d3d11.h is missing from its include directories: ${_projectm_include_dirs}).\n"
+            "Build and install the Direct3D 11 libprojectM, then point CMake at it, e.g.\n"
+            "  -DCMAKE_PREFIX_PATH=<install prefix> -Dprojectm4_DIR=<prefix>/lib/cmake/projectM4 "
+            "-DprojectM4Playlist_DIR=<prefix>/lib/cmake/projectM4Playlist\n"
+            "and delete CMakeCache.txt if an older projectM was cached.")
+endif ()
+unset(PROJECTM_D3D11_API_DIR CACHE)
+
+find_package(SDL2 REQUIRED)
+# Direct3D 11 is part of the Windows SDK, nothing to find. Requires the Direct3D 11 build of libprojectM 4.1.0.
+if (NOT WIN32)
+    message(FATAL_ERROR "This frontend renders with Direct3D 11 and supports Windows only.")
+endif ()
 find_package(Poco REQUIRED COMPONENTS JSON XML Util Foundation)
 
 if(Poco_VERSION VERSION_GREATER_EQUAL 1.14.0)

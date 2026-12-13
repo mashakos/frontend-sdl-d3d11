@@ -2,6 +2,8 @@
 
 #include "notifications/UpdateWindowTitleNotification.h"
 
+#include "D3D11Presenter.h"
+
 #include <SDL2/SDL.h>
 
 #include <Poco/Logger.h>
@@ -24,7 +26,7 @@ public:
     /**
      * @brief Retrieves the current drawable size of the rendering window.
      *
-     * This is the actual canvas size for use with OpenGL. Might be less than the actual window size,
+     * This is the actual canvas size in pixels used for rendering. Might be less than the actual window size,
      * as the OS might apply DPI scaling and subtract window decorations etc. from the window dimensions.
      *
      * @param width[out] A reference to a variable that will receive the canvas width.
@@ -33,7 +35,7 @@ public:
     void GetDrawableSize(int& width, int& height) const;
 
     /**
-     * Swaps the OpenGL front- and back buffers.
+     * Presents the Direct3D 11 back buffer.
      */
     void Swap() const;
 
@@ -94,12 +96,19 @@ public:
 
     SDL_Window* GetRenderingWindow() const;
 
-    SDL_GLContext GetGlContext() const;
+    /** The Direct3D 11 device/swap chain wrapper of this window. */
+    D3D11Presenter& Presenter();
+
+    /** Resizes the swap chain to the new drawable size. Call when GetDrawableSize() changed. */
+    void ResizeSwapChain(int width, int height);
+
+    /** Binds the back buffer and clears it. Call once at the start of every frame. */
+    void BeginFrame();
 
 protected:
 
     /**
-     * Creates the SDL rendering window and an OpenGL rendering context.
+     * Creates the SDL rendering window and the Direct3D 11 device + swap chain.
      */
     void CreateSDLWindow();
 
@@ -109,9 +118,9 @@ protected:
     void DestroySDLWindow();
 
     /**
-     * Prints OpenGL debug information.
+     * Prints graphics adapter information.
      */
-    void DumpOpenGLInfo();
+    void DumpGraphicsInfo();
 
     /**
      * @brief Receives notifications requesting an update of the window title.
@@ -145,7 +154,8 @@ protected:
     Poco::AutoPtr<Poco::Util::AbstractConfiguration> _config; //!< View of the "window" configuration subkey.
 
     SDL_Window* _renderingWindow{ nullptr }; //!< Pointer to the SDL window used for rendering.
-    SDL_GLContext _glContext{ nullptr }; //!< Pointer to the OpenGL context associated with the window.
+    D3D11Presenter _presenter; //!< Direct3D 11 device and swap chain for the window.
+    bool _vsync{true}; //!< Whether Present() waits for vertical sync.
 
     Poco::NObserver<SDLRenderingWindow, UpdateWindowTitleNotification> _updateWindowTitleObserver{*this, &SDLRenderingWindow::UpdateWindowTitleNotificationHandler}; //!< the observer for title update notifications
 

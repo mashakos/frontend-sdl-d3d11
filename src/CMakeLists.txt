@@ -12,6 +12,8 @@ add_executable(projectMSDL WIN32 MACOSX_BUNDLE
         FPSLimiter.h
         ProjectMSDLApplication.cpp
         ProjectMSDLApplication.h
+        D3D11Presenter.cpp
+        D3D11Presenter.h
         ProjectMWrapper.cpp
         ProjectMWrapper.h
         RenderLoop.cpp
@@ -33,13 +35,6 @@ set_target_properties(projectMSDL PROPERTIES
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${projectMSDL_VERSION}"
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/resources/Info.plist.in"
         )
-
-if (ENABLE_GLES)
-    target_compile_definitions(projectMSDL
-            PUBLIC
-            USE_GLES
-            )
-endif ()
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_sources(projectMSDL
@@ -63,14 +58,6 @@ else ()
             )
 endif ()
 
-# GLEW needs to be initialized if libprojectM depends on it (<v4.2).
-if (TARGET GLEW::glew OR TARGET GLEW::glew_s)
-    target_compile_definitions(projectMSDL
-            PRIVATE
-            USE_GLEW
-            )
-endif ()
-
 set_source_files_properties(ProjectMSDLApplication.cpp PROPERTIES
         COMPILE_DEFINITIONS PROJECTMSDL_CONFIG_LOCATION=\"${DEFAULT_CONFIG_PATH}\"
         )
@@ -88,7 +75,8 @@ target_link_libraries(projectMSDL
         Poco::Util
         SDL2::SDL2$<$<STREQUAL:${SDL2_LINKAGE},static>:-static>
         SDL2::SDL2main
-        OpenGL::$<IF:$<BOOL:${ENABLE_GLES}>,GLES3,GL>
+        d3d11
+        dxgi
         )
 
 if (MSVC)

@@ -15,12 +15,12 @@ present.
 1. create visual studio solution
 
    ```powershell
-   cmake -G "Visual Studio 17 2022" -A "X64" -DCMAKE_TOOLCHAIN_FILE="D:/Dev Projects/vcpkg/scripts/buildsystems/vcpkg.cmake" -S "D:/kodiDev/frontend-sdl-cpp-2.0.0-pre1" -B "D:/kodiDev/frontend-sdl-cpp-2.0.0-pre1/cmake-build"
+   cmake -G "Visual Studio 17 2022" -A "X64" -DCMAKE_TOOLCHAIN_FILE="D:/Dev Projects/vcpkg/scripts/buildsystems/vcpkg.cmake" -S "D:/kodiDev/frontend-sdl-d3d11" -B "D:/kodiDev/frontend-sdl-d3d11/cmake-build" -DPROJECTM_D3D11_API_DIR="D:\kodiDev\libprojectM-4.1.0-d3d11\cmake-build\include\"
    ```
 2. create build folder
 
    ```powershell
-   cmake -S . -B cmake-build -DCMAKE_PREFIX_PATH="D:/kodiDev/libprojectM-4.1.0/cmake-build" -DCMAKE_TOOLCHAIN_FILE="D:/Dev Projects/vcpkg/scripts/buildsystems/vcpkg.cmake" -DCMAKE_BUILD_TYPE=Release
+   cmake -S . -B cmake-build -DCMAKE_TOOLCHAIN_FILE="D:/Dev Projects/vcpkg/scripts/buildsystems/vcpkg.cmake" -DCMAKE_PREFIX_PATH="D:/kodiDev/libprojectM-4.1.0-d3d11/install" -DprojectM4_DIR="D:/kodiDev/libprojectM-4.1.0-d3d11/install/lib/cmake/projectM4" -DprojectM4Playlist_DIR="D:/kodiDev/libprojectM-4.1.0-d3d11/install/lib/cmake/projectM4Playlist" -DCMAKE_BUILD_TYPE=Release
    ```
 3. start build
 

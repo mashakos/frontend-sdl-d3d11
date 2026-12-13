@@ -41,6 +41,7 @@ void RenderLoop::Run()
         PollEvents();
         CheckViewportSize();
         _audioCapture.FillBuffer();
+        _sdlRenderingWindow.BeginFrame();
         _projectMWrapper.RenderFrame();
         _projectMGui.Draw();
 
@@ -209,6 +210,7 @@ void RenderLoop::CheckViewportSize()
 
     if (renderWidth != _renderWidth || renderHeight != _renderHeight)
     {
+        _sdlRenderingWindow.ResizeSwapChain(renderWidth, renderHeight);
         projectm_set_window_size(_projectMHandle, renderWidth, renderHeight);
         _renderWidth = renderWidth;
         _renderHeight = renderHeight;

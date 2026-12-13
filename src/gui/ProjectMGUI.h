@@ -118,7 +118,6 @@ private:
     std::string _uiIniFileName; //!< Path and filename of the UI configuration (positions etc.)
 
     SDL_Window* _renderingWindow{nullptr}; //!< Pointer to the SDL window used for rendering.
-    SDL_GLContext _glContext{nullptr}; //!< Pointer to the OpenGL context associated with the window.
     ImFont* _uiFont{nullptr}; //!< Main UI font (monospaced).
     ImFont* _toastFont{nullptr}; //!< Toast message font (sans-serif, larger).
 

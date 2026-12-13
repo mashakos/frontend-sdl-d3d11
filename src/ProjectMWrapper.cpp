@@ -1,5 +1,7 @@
 #include "ProjectMWrapper.h"
 
+#include <projectM-4/render_d3d11.h>
+
 #include "ProjectMSDLApplication.h"
 #include "SDLRenderingWindow.h"
 
@@ -9,7 +11,6 @@
 #include <Poco/File.h>
 #include <Poco/NotificationCenter.h>
 
-#include <SDL2/SDL_opengl.h>
 
 #include <cmath>
 
@@ -37,10 +38,11 @@ void ProjectMWrapper::initialize(Poco::Util::Application& app)
         auto presetPaths = GetPathListWithDefault("presetPath", app.config().getString("application.dir", ""));
         auto texturePaths = GetPathListWithDefault("texturePath", app.config().getString("", ""));
 
-        _projectM = projectm_create();
+        // libprojectM renders with Direct3D 11 into the render target bound by SDLRenderingWindow::BeginFrame().
+        _projectM = projectm_d3d11_create(sdlWindow.Presenter().Context());
         if (!_projectM)
         {
-            poco_error(_logger, "Failed to initialize projectM. Possible reasons are a lack of required OpenGL features or GPU resources.");
+            poco_error(_logger, "Failed to initialize projectM. Possible reasons are a lack of required Direct3D 11 features (feature level 10_0) or GPU resources.");
             throw std::runtime_error("projectM initialization failed");
         }
 
@@ -155,9 +157,6 @@ void ProjectMWrapper::UpdateRealFPS(float fps)
 
 void ProjectMWrapper::RenderFrame() const
 {
-    glClearColor(0.0, 0.0, 0.0, 0.0);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
     size_t currentMeshX{0};
     size_t currentMeshY{0};
     projectm_get_mesh_size(_projectM, &currentMeshX, &currentMeshY);
@@ -167,7 +166,7 @@ void ProjectMWrapper::RenderFrame() const
         projectm_set_mesh_size(_projectM, _projectMConfigView->getInt("meshX", 220), _projectMConfigView->getInt("meshY", 125));
     }
 
-    projectm_opengl_render_frame(_projectM);
+    projectm_d3d11_render_frame(_projectM);
 }
 
 void ProjectMWrapper::DisplayInitialPreset()

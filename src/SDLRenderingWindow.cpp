@@ -8,11 +8,7 @@
 
 #include <Poco/Util/Application.h>
 
-#ifdef USE_GLEW
-#include <GL/glew.h>
-#endif
-
-#include <SDL2/SDL_opengl.h>
+#include <SDL2/SDL_syswm.h>
 
 const char* SDLRenderingWindow::name() const
 {
@@ -52,12 +48,30 @@ void SDLRenderingWindow::uninitialize()
 
 void SDLRenderingWindow::GetDrawableSize(int& width, int& height) const
 {
-    SDL_GL_GetDrawableSize(_renderingWindow, &width, &height);
+    SDL_GetWindowSizeInPixels(_renderingWindow, &width, &height);
 }
 
 void SDLRenderingWindow::Swap() const
 {
-    SDL_GL_SwapWindow(_renderingWindow);
+    const_cast<D3D11Presenter&>(_presenter).Present(_vsync);
+}
+
+D3D11Presenter& SDLRenderingWindow::Presenter()
+{
+    return _presenter;
+}
+
+void SDLRenderingWindow::ResizeSwapChain(int width, int height)
+{
+    if (!_presenter.Resize(width, height))
+    {
+        poco_error_f2(_logger, "Could not resize the swap chain to %?dx%?d.", width, height);
+    }
+}
+
+void SDLRenderingWindow::BeginFrame()
+{
+    _presenter.BeginFrame(0.0f, 0.0f, 0.0f, 1.0f);
 }
 
 void SDLRenderingWindow::ToggleFullscreen()
@@ -237,20 +251,9 @@ void SDLRenderingWindow::CreateSDLWindow()
         poco_debug_f3(_logger, "Creating window on monitor %?d at X=%?d Y=%?d.", display, left, top);
     }
 
-#if USE_GLES
-    // use GLES 3.2
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-#else
-    // projectM Requires at least Core Profile 3.30 for samplers etc.
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-#endif
-
+    // No OpenGL: the window is a plain Win32 window, Direct3D 11 renders into a DXGI swap chain on its HWND.
     _renderingWindow = SDL_CreateWindow("projectM", left, top, width, height,
-                                        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+                                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     if (!_renderingWindow)
     {
         auto errorMessage = "Could not create SDL rendering window. Error: " + std::string(SDL_GetError());
@@ -258,29 +261,29 @@ void SDLRenderingWindow::CreateSDLWindow()
         throw Poco::Exception(errorMessage);
     }
 
-    _glContext = SDL_GL_CreateContext(_renderingWindow);
-    if (!_glContext)
+    SDL_SysWMinfo windowInfo;
+    SDL_VERSION(&windowInfo.version);
+    if (!SDL_GetWindowWMInfo(_renderingWindow, &windowInfo) || windowInfo.subsystem != SDL_SYSWM_WINDOWS)
     {
-        auto errorMessage = "Could not create OpenGL rendering context. Error: " + std::string(SDL_GetError());
+        auto errorMessage = "Could not get the native window handle. Error: " + std::string(SDL_GetError());
+        poco_fatal(_logger, errorMessage);
+        throw Poco::Exception(errorMessage);
+    }
+
+    int drawableWidth{0};
+    int drawableHeight{0};
+    SDL_GetWindowSizeInPixels(_renderingWindow, &drawableWidth, &drawableHeight);
+
+    std::string graphicsError;
+    if (!_presenter.Create(windowInfo.info.win.window, drawableWidth, drawableHeight, graphicsError))
+    {
+        auto errorMessage = "Could not create the Direct3D 11 rendering device. " + graphicsError;
         poco_fatal(_logger, errorMessage);
         throw Poco::Exception(errorMessage);
     }
 
     SDL_SetWindowTitle(_renderingWindow, "projectM");
-    SDL_GL_MakeCurrent(_renderingWindow, _glContext);
     UpdateSwapInterval();
-
-#ifdef USE_GLEW
-    auto glewError = glewInit();
-    if (glewError != GLEW_OK)
-    {
-        auto errorMessage = "Could not initialize GLEW. Error: " + std::string(reinterpret_cast<const char*>(glewGetErrorString(glewError)));
-        poco_fatal(_logger, errorMessage);
-        throw Poco::Exception(errorMessage);
-    }
-
-    poco_debug_f1(_logger, "Initialized GLEW: %s", std::string(reinterpret_cast<const char*>(glewGetString(GLEW_VERSION))));
-#endif
 
     if (_config->getBool("fullscreen", false))
     {
@@ -293,16 +296,15 @@ void SDLRenderingWindow::CreateSDLWindow()
 
     if (_logger.debug())
     {
-        DumpOpenGLInfo();
+        DumpGraphicsInfo();
     }
 }
 
 void SDLRenderingWindow::DestroySDLWindow()
 {
-    poco_debug(_logger, "Closing rendering window and destroying OpenGL context.");
+    poco_debug(_logger, "Closing rendering window and destroying the Direct3D 11 device.");
 
-    SDL_GL_DeleteContext(_glContext);
-    _glContext = nullptr;
+    _presenter.Destroy();
 
     SDL_DestroyWindow(_renderingWindow);
     _renderingWindow = nullptr;
@@ -310,12 +312,10 @@ void SDLRenderingWindow::DestroySDLWindow()
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
-void SDLRenderingWindow::DumpOpenGLInfo()
+void SDLRenderingWindow::DumpGraphicsInfo()
 {
-    poco_debug_f1(_logger, "- GL_VERSION: %s", std::string(reinterpret_cast<const char*>(glGetString(GL_VERSION))));
-    poco_debug_f1(_logger, "- GL_SHADING_LANGUAGE_VERSION: %s",
-                  std::string(reinterpret_cast<const char*>(glGetString(GL_SHADING_LANGUAGE_VERSION))));
-    poco_debug_f1(_logger, "- GL_VENDOR: %s", std::string(reinterpret_cast<const char*>(glGetString(GL_VENDOR))));
+    poco_debug_f1(_logger, "- Adapter: %s", _presenter.AdapterDescription());
+    poco_debug_f1(_logger, "- Direct3D feature level: 0x%?x", static_cast<unsigned int>(_presenter.FeatureLevel()));
 }
 
 int SDLRenderingWindow::GetCurrentDisplay()
@@ -377,11 +377,6 @@ SDL_Window* SDLRenderingWindow::GetRenderingWindow() const
     return _renderingWindow;
 }
 
-SDL_GLContext SDLRenderingWindow::GetGlContext() const
-{
-    return _glContext;
-}
-
 void SDLRenderingWindow::UpdateWindowTitleNotificationHandler(POCO_UNUSED const Poco::AutoPtr<UpdateWindowTitleNotification>& notification)
 {
     UpdateWindowTitle();
@@ -417,21 +412,8 @@ void SDLRenderingWindow::UpdateWindowTitle()
 
 void SDLRenderingWindow::UpdateSwapInterval()
 {
-    if (!_config->getBool("waitForVerticalSync", true))
-    {
-        SDL_GL_SetSwapInterval(0);
-        return;
-    }
-
-    if (_config->getBool("adaptiveVerticalSync", true))
-    {
-        if (SDL_GL_SetSwapInterval(-1) == 0)
-        {
-            return;
-        }
-    }
-
-    SDL_GL_SetSwapInterval(1);
+    // DXGI has no adaptive vsync; "adaptiveVerticalSync" is treated like plain vsync.
+    _vsync = _config->getBool("waitForVerticalSync", true);
 }
 
 void SDLRenderingWindow::OnConfigurationPropertyChanged(const Poco::Util::AbstractConfiguration::KeyValue& property)

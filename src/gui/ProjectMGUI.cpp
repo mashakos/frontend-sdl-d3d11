@@ -6,13 +6,14 @@
 #include "SDLRenderingWindow.h"
 
 #include "imgui.h"
-#include "imgui_impl_opengl3.h"
+#include "imgui_impl_dx11.h"
 #include "imgui_impl_sdl2.h"
 
 #include <Poco/NotificationCenter.h>
 
 #include <Poco/Util/Application.h>
 
+#include <cmath>
 #include <utility>
 
 const char* ProjectMGUI::name() const
@@ -40,10 +41,10 @@ void ProjectMGUI::initialize(Poco::Util::Application& app)
 
     _projectMWrapper = &projectMWrapper;
     _renderingWindow = renderingWindow.GetRenderingWindow();
-    _glContext = renderingWindow.GetGlContext();
+    auto& presenter = renderingWindow.Presenter();
 
-    ImGui_ImplSDL2_InitForOpenGL(_renderingWindow, _glContext);
-    ImGui_ImplOpenGL3_Init("#version 150");
+    ImGui_ImplSDL2_InitForD3D(_renderingWindow);
+    ImGui_ImplDX11_Init(presenter.Device(), presenter.Context());
 
     UpdateFontSize();
 
@@ -58,13 +59,12 @@ void ProjectMGUI::uninitialize()
 {
     Poco::NotificationCenter::defaultCenter().removeObserver(_displayToastNotificationObserver);
 
-    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplDX11_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 
     _projectMWrapper = nullptr;
     _renderingWindow = nullptr;
-    _glContext = nullptr;
 }
 
 void ProjectMGUI::UpdateFontSize()
@@ -135,7 +135,7 @@ void ProjectMGUI::Draw()
     }
 
     ImGui_ImplSDL2_NewFrame();
-    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplDX11_NewFrame();
     ImGui::NewFrame();
 
     float secondsSinceLastFrame = .0f;
@@ -167,7 +167,7 @@ void ProjectMGUI::Draw()
     }
 
     ImGui::Render();
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 }
 
 bool ProjectMGUI::WantsKeyboardInput()
@@ -220,7 +220,7 @@ float ProjectMGUI::GetScalingFactor()
     int renderHeight;
 
     SDL_GetWindowSize(_renderingWindow, &windowWidth, &windowHeight);
-    SDL_GL_GetDrawableSize(_renderingWindow, &renderWidth, &renderHeight);
+    SDL_GetWindowSizeInPixels(_renderingWindow, &renderWidth, &renderHeight);
 
     _userScalingFactor = GetClampedUserScalingFactor();
 

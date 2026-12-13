@@ -65,7 +65,7 @@ void AboutWindow::Draw()
             ImGui::BulletText("projectm-eval by The projectM Team (MIT)");
             ImGui::BulletText("SOIL2 by Martín Lucas Golini (MIT-0)");
             ImGui::BulletText("hlslparser by Unknown Worlds Entertainment, Inc. (MIT)");
-            ImGui::BulletText("OpenGL Mathematics (GLM) by G-Truc Creation (The Happy Bunny License)");
+            ImGui::BulletText("GLM (OpenGL Mathematics) by G-Truc Creation (The Happy Bunny License)");
         }
     }
     ImGui::End();
