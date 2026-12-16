@@ -32,9 +32,12 @@ public:
      * @param hwnd The native window handle.
      * @param width Initial back buffer width in pixels.
      * @param height Initial back buffer height in pixels.
+     * @param enableDebugLayer Create the device with the Direct3D 11 debug layer (needs the "Graphics Tools"
+     *        optional Windows feature; silently skipped if unavailable). With it, libprojectM can report *why* a
+     *        Direct3D call failed. Debug builds always request it.
      * @param errorMessage Receives a description if creation fails.
      */
-    bool Create(HWND hwnd, int width, int height, std::string& errorMessage);
+    bool Create(HWND hwnd, int width, int height, bool enableDebugLayer, std::string& errorMessage);
 
     void Destroy();
 
@@ -53,6 +56,7 @@ public:
     int Height() const { return _height; }
     const std::string& AdapterDescription() const { return _adapterDescription; }
     D3D_FEATURE_LEVEL FeatureLevel() const { return _featureLevel; }
+    bool DebugLayerActive() const { return _debugLayerActive; }
 
 private:
     bool CreateRenderTargetView();
@@ -65,6 +69,7 @@ private:
     int _width{0};
     int _height{0};
     bool _tearingSupported{false};
+    bool _debugLayerActive{false};
     std::string _adapterDescription;
     D3D_FEATURE_LEVEL _featureLevel{D3D_FEATURE_LEVEL_10_0};
 };

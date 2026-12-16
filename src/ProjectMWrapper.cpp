@@ -39,11 +39,18 @@ void ProjectMWrapper::initialize(Poco::Util::Application& app)
         auto texturePaths = GetPathListWithDefault("texturePath", app.config().getString("", ""));
 
         // libprojectM renders with Direct3D 11 into the render target bound by SDLRenderingWindow::BeginFrame().
+        // Engine diagnostics (preset/shader failures) go to our log; register before anything can fail.
+        projectm_d3d11_set_log_callback(&ProjectMWrapper::EngineLogEvent, static_cast<void*>(this));
         _projectM = projectm_d3d11_create(sdlWindow.Presenter().Context());
         if (!_projectM)
         {
-            poco_error(_logger, "Failed to initialize projectM. Possible reasons are a lack of required Direct3D 11 features (feature level 10_0) or GPU resources.");
-            throw std::runtime_error("projectM initialization failed");
+            const std::string reason = projectm_d3d11_get_last_error();
+            poco_error_f1(_logger, "Failed to initialize projectM: %s", reason.empty() ? std::string("unknown reason") : reason);
+            if (!sdlWindow.Presenter().DebugLayerActive())
+            {
+                poco_error(_logger, "Tip: set \"window.d3dDebugLayer = true\" in projectMSDL.properties (requires the Windows \"Graphics Tools\" optional feature) to get the Direct3D debug layer's explanation of the failure.");
+            }
+            throw std::runtime_error("projectM initialization failed: " + reason);
         }
 
         int fps = _projectMConfigView->getInt("fps", 60);
@@ -107,6 +114,8 @@ void ProjectMWrapper::initialize(Poco::Util::Application& app)
         projectm_playlist_sort(_playlist, 0, projectm_playlist_size(_playlist), SORT_PREDICATE_FILENAME_ONLY, SORT_ORDER_ASCENDING);
 
         projectm_playlist_set_preset_switched_event_callback(_playlist, &ProjectMWrapper::PresetSwitchedEvent, static_cast<void*>(this));
+        // Without this, a preset that fails to load is completely silent (the playlist just moves on).
+        projectm_playlist_set_preset_switch_failed_event_callback(_playlist, &ProjectMWrapper::PresetSwitchFailedEvent, static_cast<void*>(this));
     }
 
     Poco::NotificationCenter::defaultCenter().addObserver(_playbackControlNotificationObserver);
@@ -125,6 +134,7 @@ void ProjectMWrapper::uninitialize()
     if (_projectM)
     {
         projectm_destroy(_projectM);
+        projectm_d3d11_set_log_callback(nullptr, nullptr);
         _projectM = nullptr;
     }
 
@@ -220,6 +230,31 @@ void ProjectMWrapper::PresetSwitchedEvent(bool isHardCut, unsigned int index, vo
     projectm_playlist_free_string(presetName);
 
     Poco::NotificationCenter::defaultCenter().postNotification(new UpdateWindowTitleNotification);
+}
+
+void ProjectMWrapper::EngineLogEvent(int level, const char* message, void* context)
+{
+    auto that = reinterpret_cast<ProjectMWrapper*>(context);
+    const std::string text(message ? message : "");
+    switch (level)
+    {
+        case 0:
+            poco_information(that->_logger, text);
+            break;
+        case 1:
+            poco_warning(that->_logger, text);
+            break;
+        default:
+            poco_error(that->_logger, text);
+            break;
+    }
+}
+
+void ProjectMWrapper::PresetSwitchFailedEvent(const char* presetFilename, const char* message, void* context)
+{
+    auto that = reinterpret_cast<ProjectMWrapper*>(context);
+    poco_error_f2(that->_logger, "Failed to load preset \"%s\": %s", std::string(presetFilename ? presetFilename : ""),
+                  std::string(message ? message : "unknown error"));
 }
 
 void ProjectMWrapper::PlaybackControlNotificationHandler(const Poco::AutoPtr<PlaybackControlNotification>& notification)

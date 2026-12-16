@@ -56,6 +56,7 @@ void RenderLoop::Run()
     notificationCenter.removeObserver(_quitNotificationObserver);
 
     projectm_playlist_set_preset_switched_event_callback(_playlistHandle, nullptr, nullptr);
+    projectm_playlist_set_preset_switch_failed_event_callback(_playlistHandle, nullptr, nullptr);
 }
 
 void RenderLoop::PollEvents()

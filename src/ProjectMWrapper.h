@@ -3,6 +3,7 @@
 #include "notifications/PlaybackControlNotification.h"
 
 #include <projectM-4/projectM.h>
+#include <projectM-4/render_d3d11.h>
 #include <projectM-4/playlist.h>
 
 #include <Poco/Logger.h>
@@ -88,6 +89,8 @@ private:
      * @param context Callback context, e.g. "this" pointer.
      */
     static void PresetSwitchedEvent(bool isHardCut, unsigned int index, void* context);
+    static void EngineLogEvent(int level, const char* message, void* context);
+    static void PresetSwitchFailedEvent(const char* presetFilename, const char* message, void* context);
 
     void PlaybackControlNotificationHandler(const Poco::AutoPtr<PlaybackControlNotification>& notification);
 

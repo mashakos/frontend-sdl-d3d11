@@ -275,7 +275,7 @@ void SDLRenderingWindow::CreateSDLWindow()
     SDL_GetWindowSizeInPixels(_renderingWindow, &drawableWidth, &drawableHeight);
 
     std::string graphicsError;
-    if (!_presenter.Create(windowInfo.info.win.window, drawableWidth, drawableHeight, graphicsError))
+    if (!_presenter.Create(windowInfo.info.win.window, drawableWidth, drawableHeight, _config->getBool("d3dDebugLayer", false), graphicsError))
     {
         auto errorMessage = "Could not create the Direct3D 11 rendering device. " + graphicsError;
         poco_fatal(_logger, errorMessage);
@@ -316,6 +316,7 @@ void SDLRenderingWindow::DumpGraphicsInfo()
 {
     poco_debug_f1(_logger, "- Adapter: %s", _presenter.AdapterDescription());
     poco_debug_f1(_logger, "- Direct3D feature level: 0x%?x", static_cast<unsigned int>(_presenter.FeatureLevel()));
+    poco_debug_f1(_logger, "- Direct3D debug layer: %s", std::string(_presenter.DebugLayerActive() ? "active" : "off"));
 }
 
 int SDLRenderingWindow::GetCurrentDisplay()

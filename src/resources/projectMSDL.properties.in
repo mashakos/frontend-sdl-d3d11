@@ -3,6 +3,11 @@
 # If set to true, the application will start in fullscreen mode
 window.fullscreen = false
 
+# Create the Direct3D 11 device with the debug layer. If projectM fails to start (or a preset misbehaves), the
+# log then contains the layer's explanation. Requires the Windows "Graphics Tools" optional feature; ignored if
+# unavailable. Debug builds always enable it. Costs performance, leave off for normal use.
+window.d3dDebugLayer = false
+
 # If set to true, the application windows will have no window decorations if the OS supports it.
 # This will possibly make the window immovable.
 window.borderless = false

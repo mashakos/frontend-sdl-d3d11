@@ -31,7 +31,7 @@ D3D11Presenter::~D3D11Presenter()
     Destroy();
 }
 
-bool D3D11Presenter::Create(HWND hwnd, int width, int height, std::string& errorMessage)
+bool D3D11Presenter::Create(HWND hwnd, int width, int height, bool enableDebugLayer, std::string& errorMessage)
 {
     Destroy();
 
@@ -43,8 +43,12 @@ bool D3D11Presenter::Create(HWND hwnd, int width, int height, std::string& error
 
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
 #ifndef NDEBUG
-    flags |= D3D11_CREATE_DEVICE_DEBUG;
+    enableDebugLayer = true;
 #endif
+    if (enableDebugLayer)
+    {
+        flags |= D3D11_CREATE_DEVICE_DEBUG;
+    }
 
     HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels, ARRAYSIZE(levels),
                                    D3D11_SDK_VERSION, &_device, &_featureLevel, &_context);
@@ -55,6 +59,7 @@ bool D3D11Presenter::Create(HWND hwnd, int width, int height, std::string& error
         hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels, ARRAYSIZE(levels),
                                D3D11_SDK_VERSION, &_device, &_featureLevel, &_context);
     }
+    _debugLayerActive = SUCCEEDED(hr) && (flags & D3D11_CREATE_DEVICE_DEBUG);
     if (FAILED(hr))
     {
         // Old driver without 11.1: retry without the 11_1 level in the list.
